@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  uhi-api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - API_RELOAD=false
+      - LOG_LEVEL=INFO
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./cache:/app/cache
+      - ./.env:/app/.env:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  uhi-worker:
+    build: .
+    command: ["python", "-m", "uhi.cli", "worker"]
+    environment:
+      - LOG_LEVEL=INFO
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./cache:/app/cache
+      - ./.env:/app/.env:ro
+    restart: unless-stopped
+    depends_on:
+      - uhi-api
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./artifacts:/var/www/artifacts:ro
+    depends_on:
+      - uhi-api
+    restart: unless-stopped
+
+volumes:
+  artifacts:
+  cache:
